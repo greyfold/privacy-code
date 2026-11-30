@@ -29,6 +29,8 @@ compose_icon 1024 229 1024 "$OUT/universal-1024.png"
 # iOS applies its own mask and rejects transparency: opaque full-bleed square.
 glyph 1024 "$TMP/g.png"
 magick -size 1024x1024 xc:"$BG" "$TMP/g.png" -gravity center -composite -alpha off "$OUT/ios-1024.png"
+# Launch screen image: the mark alone on transparent, drawn over a full mint background.
+glyph 1024 "$OUT/splash-mark.png"
 glyph 180 "$TMP/g.png"
 magick -size 180x180 xc:"$BG" "$TMP/g.png" -gravity center -composite -alpha off "$OUT/apple-touch-180.png"
 for s in 16 32 192 512; do

@@ -132,6 +132,27 @@ for icon in "$ROOT"/assets/*/app-icon.icon "$ROOT"/apps/mobile/ios/*/app-icon.ic
   cp "$BRAND/mark.svg" "$icon/Assets/text.svg"
   perl -0pi -e 's/"(solid|automatic-gradient)": "display-p3:[^"]*"/"solid": "display-p3:0.76854,0.94260,0.82484,1.00000"/; s/"scale": [0-9.]+/"scale": 8/' "$icon/icon.json"
 done
+# Launch screen: full mint with the dark mark (light and dark mode alike), faded out on iOS
+# once the app is ready, so the UI shows through instead of cutting in.
+cp "$BRAND/out/splash-mark.png" "$ROOT/apps/mobile/assets/privacy-splash-mark.png"
+EXPR='
+  s{image: variant\.assets\.splashIcon,}{image: "./assets/privacy-splash-mark.png",}g;
+  s{(expo-splash-screen",\s*\{(?:(?!\]).)*?)backgroundColor: "#[0-9a-fA-F]{6}"}{$1backgroundColor: "#B8F2D0"}s;
+  s{(expo-splash-screen",\s*\{(?:(?!\]).)*?dark: \{(?:(?!\}).)*?)backgroundColor: "#[0-9a-fA-F]{6}"}{$1backgroundColor: "#B8F2D0"}s;
+  /privacy-splash-mark(?:(?!\]).)*#B8F2D0(?:(?!\]).)*#B8F2D0/s or die "rebrand: splash config not found\n";' \
+  perl -0pi -e 'eval $ENV{EXPR}; die $@ if $@' "$ROOT/apps/mobile/app.config.ts"
+grep -q "SplashScreen.setOptions" "$ROOT/apps/mobile/src/App.tsx" ||
+  perl -0pi -e 's{(void SplashScreen\.preventAutoHideAsync\(\)\.catch\(\(\) => \{\}\);)}{$1\nSplashScreen.setOptions({ fade: true, duration: 450 });} or die "rebrand: splash hide not found\n"' "$ROOT/apps/mobile/src/App.tsx"
+
+# Web and desktop boot: the same mint screen with the mark, over the boot shell until React has
+# drawn the UI, then faded out. Inserted just before the app's module script.
+if ! grep -q privacy-splash "$ROOT/apps/web/index.html"; then
+  cp "$BRAND/mark.svg" "$ROOT/apps/web/public/privacy-splash-mark.svg"
+  SPLASH="$(cat "$BRAND/web/splash.html")" perl -0pi -e \
+    's{(\n    <script type="module" src="/src/bootstrap\.ts"></script>)}{\n$ENV{SPLASH}$1} or die "rebrand: web boot script not found\n"' \
+    "$ROOT/apps/web/index.html"
+fi
+
 # Android adaptive icon background behind the dark glyph.
 perl -pi -e 's/androidAdaptiveBackgroundColor: "#000000"/androidAdaptiveBackgroundColor: "#B8F2D0"/' "$ROOT/apps/mobile/app.config.ts"
 
