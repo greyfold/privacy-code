@@ -1,0 +1,56 @@
+import { assert, describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import { HttpClient, HttpClientResponse } from "effect/http";
+
+import { streamOllamaChat } from "./ollamaApi.ts";
+
+const serving = (status: number, body: string) =>
+  HttpClient.make((request) =>
+    Effect.sync(() => HttpClientResponse.fromWeb(request, new Response(body, { status }))),
+  );
+
+const chat = (status: number, body: string) =>
+  streamOllamaChat("http://ollama.test", {
+    model: "qwen3:8b",
+    messages: [{ role: "user", content: "hi" }],
+    contextWindow: 16_384,
+  }).pipe(Stream.runCollect, Effect.provideService(HttpClient.HttpClient, serving(status, body)));
+
+describe("streamOllamaChat", () => {
+  it.effect("reads NDJSON chunks, including tool calls and the final counts", () =>
+    Effect.gen(function* () {
+      const chunks = yield* chat(
+        200,
+        [
+          '{"message":{"content":"Hel"}}',
+          "",
+          '{"message":{"content":"lo","tool_calls":[{"function":{"name":"read_file","arguments":{"path":"a.ts"}}}]}}',
+          '{"done":true,"done_reason":"stop","prompt_eval_count":10,"eval_count":2}',
+        ].join("\n"),
+      );
+      assert.deepStrictEqual(
+        chunks.map((chunk) => chunk.message?.content ?? null),
+        ["Hel", "lo", null],
+      );
+      assert.deepStrictEqual(chunks[1]?.message?.tool_calls, [
+        { function: { name: "read_file", arguments: { path: "a.ts" } } },
+      ]);
+      assert.strictEqual(chunks[2]?.prompt_eval_count, 10);
+    }),
+  );
+
+  it.effect("fails with Ollama's message, before or during the stream", () =>
+    Effect.gen(function* () {
+      const rejected = yield* chat(404, '{"error":"model \\"qwen3:8b\\" not found"}').pipe(
+        Effect.flip,
+      );
+      assert.strictEqual(rejected.detail, 'model "qwen3:8b" not found');
+      const broken = yield* chat(
+        200,
+        '{"message":{"content":"a"}}\n{"error":"out of memory"}',
+      ).pipe(Effect.flip);
+      assert.strictEqual(broken.detail, "out of memory");
+    }),
+  );
+});

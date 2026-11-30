@@ -119,11 +119,21 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["Executable override", msg("Executable override")],
   ["Authentication method", msg("Authentication method")],
   ["Server URL", msg("Server URL")],
+  ["Ollama URL", msg("Ollama URL")],
+  ["Context window", msg("Context window")],
   ["Server password", msg("Server password")],
   ["Access token", msg("Access token")],
   ["Atlassian account email", msg("Atlassian account email")],
   ["API token", msg("API token")],
   ["Token", msg("Token", { $context: "settings field, an access token" })],
+  [
+    "The Ollama server that runs the models. Nothing is sent anywhere else.",
+    msg("The Ollama server that runs the models. Nothing is sent anywhere else."),
+  ],
+  [
+    "Tokens the model keeps in mind. Larger windows need more memory.",
+    msg("Tokens the model keeps in mind. Larger windows need more memory."),
+  ],
   [
     "Path to the Codex binary used by this instance.",
     msg("Path to the Codex binary used by this instance."),
