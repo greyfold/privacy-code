@@ -2,6 +2,8 @@
 # Build Privacy Code (T3 Code upstream) desktop (macOS) from a release tag, with Connect disabled.
 #
 # Usage: bin/build.sh <tag>        e.g. bin/build.sh v0.1.11
+#        SOURCE_REPO=<path or url> bin/build.sh <branch|commit>
+#          builds a ref of another repository, such as this fork, instead of an upstream tag.
 #
 # Connect is switched off the way upstream documents it for source builds
 # (docs/operations/connect-setup.md): no Clerk / relay public config at build
@@ -15,10 +17,17 @@ set -euo pipefail
 {
 TAG="${1:?usage: build.sh <tag>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="$ROOT/src"
 TOOLCHAIN="$ROOT/toolchain"
-OUT="$ROOT/release/$TAG"
-REPO_URL="https://github.com/pingdotgg/t3code.git"
+if [ -n "${SOURCE_REPO:-}" ]; then
+  # Kept apart from the upstream checkout so neither build disturbs the other.
+  SRC="$ROOT/src-local"
+  REPO_URL="$SOURCE_REPO"
+  OUT="$ROOT/release/$(printf '%s' "$TAG" | tr '/' '-')"
+else
+  SRC="$ROOT/src"
+  REPO_URL="https://github.com/pingdotgg/t3code.git"
+  OUT="$ROOT/release/$TAG"
+fi
 
 log() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 
@@ -35,9 +44,16 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 cd "$SRC"
 log "Checking out $TAG"
-git fetch --quiet --tags --force origin
-git checkout --quiet --force --detach "refs/tags/$TAG"
-git reset --quiet --hard "refs/tags/$TAG"
+if [ -n "${SOURCE_REPO:-}" ]; then
+  git fetch --quiet --force "$REPO_URL" "$TAG"
+  git checkout --quiet --force --detach FETCH_HEAD
+  git reset --quiet --hard FETCH_HEAD
+  git clean --quiet -fdx -e node_modules
+else
+  git fetch --quiet --tags --force origin
+  git checkout --quiet --force --detach "refs/tags/$TAG"
+  git reset --quiet --hard "refs/tags/$TAG"
+fi
 # A repo-root .env is what turns Connect on. Never let one survive.
 rm -f .env .env.local
 
@@ -135,12 +151,18 @@ log "Installing dependencies (node $(node --version), pnpm $(pnpm --version))"
 pnpm install --frozen-lockfile
 "$ROOT/bin/harden.sh" deps "$SRC"
 
-log "Building desktop artifact $TAG ($ARCH)"
+if [ -n "${SOURCE_REPO:-}" ]; then
+  # A branch is not a version: use the app's own, marked as a local build.
+  BUILD_VERSION="$(json_field apps/desktop/package.json version)-local.$(git rev-parse --short HEAD)"
+else
+  BUILD_VERSION="${TAG#v}"
+fi
+log "Building desktop artifact $TAG as $BUILD_VERSION ($ARCH)"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 node scripts/build-desktop-artifact.ts \
   --platform mac --target dmg --arch "$ARCH" \
-  --build-version "${TAG#v}" \
+  --build-version "$BUILD_VERSION" \
   --output-dir "$OUT"
 
 DMG="$(find "$OUT" -maxdepth 1 -name '*.dmg' | head -n 1)"
@@ -153,7 +175,7 @@ else
   log "SIGN_IDENTITY not set: leaving the build unsigned."
 fi
 
-"$ROOT/bin/verify.sh" "$DMG"
+VERIFY_SOURCE="$SRC" "$ROOT/bin/verify.sh" "$DMG"
 log "Done: $DMG"
 exit 0
 }

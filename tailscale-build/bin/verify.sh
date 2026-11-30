@@ -5,7 +5,8 @@ set -euo pipefail
 
 DMG="${1:?usage: verify.sh <dmg>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-EXAMPLE="$ROOT/src/.env.example"
+# build.sh passes its checkout; the upstream one is the default.
+EXAMPLE="${VERIFY_SOURCE:-$ROOT/src}/.env.example"
 
 mount="$(mktemp -d)"
 cleanup() { hdiutil detach "$mount" -quiet -force 2>/dev/null || true; rmdir "$mount" 2>/dev/null || true; }
@@ -47,6 +48,11 @@ for on_form in 'enabledByDefault = !isCiEnvironment(' 'getOrElse(telemetryConfig
     fail=1
   fi
 done
+# main's form of the startup switch, if the build kept local names.
+if grep -qaE 'telemetryConfig\.enabled ?\|\| ?!policyAllows' "$asar"; then
+  echo "verify: FAIL telemetry can still be switched on in the bundle (policyAllows form)" >&2
+  fail=1
+fi
 
 # 4. Reporting addresses removed by bin/harden.sh must not be anywhere in the bundle.
 for needle in 'ingest.t3.codes' 'phc_XOWci4' 'posthog.com' 'sentry.io' 'sentry.dev'; do

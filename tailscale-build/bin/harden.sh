@@ -38,9 +38,15 @@ case "$MODE" in
     A="apps/server/src/telemetry/AnalyticsService.ts"
     replace_once "$A" 'Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m")' 'Config.withDefault("")'
     replace_once "$A" 'Config.withDefault("https://ingest.t3.codes")' 'Config.withDefault("")'
-    replace_once "$A" \
-      'const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);' \
-      'const enabledAtStartup = false as boolean;'
+    # The startup switch: release tags (v0.1.12) and main word it differently. Exactly one of
+    # the two must be present.
+    STARTUP_TAG='const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);'
+    STARTUP_MAIN='if (!telemetryConfig.enabled || !policyAllows) return Effect.succeed(false);'
+    if grep -qF -- "$STARTUP_TAG" "$ROOT/$A"; then
+      replace_once "$A" "$STARTUP_TAG" 'const enabledAtStartup = false as boolean;'
+    else
+      replace_once "$A" "$STARTUP_MAIN" 'if (true as boolean) return Effect.succeed(false);'
+    fi
 
     # The desktop build installs production dependencies again in a staging folder, so the
     # dependency edits have to run there too, right after that install.

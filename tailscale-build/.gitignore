@@ -1,5 +1,6 @@
 /config.env
 /src/
+/src-local/
 /toolchain/
 /release/
 /logs/
