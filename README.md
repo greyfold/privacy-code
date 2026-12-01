@@ -1,7 +1,9 @@
 > **Fork note.** This is an unofficial fork based on the T3 Code source code. It adds [`tailscale-build/`](./tailscale-build/README.md): scripts that build the macOS
 > app from upstream's stable releases with T3 Connect switched off, product usage events removed and its own data folder (`~/.safecode`), for
-> use over Tailscale. The app's source in this repository is unchanged and `main` mirrors upstream; the source
-> lines the scripts patch at build time are documented in that README. Unofficial: not affiliated with, endorsed
+> use over Tailscale. The source lines the scripts patch at build time are documented in that README. `main` mirrors upstream.
+> The `tailscale-only` branch also adds one feature to the app's source: an [Ollama provider](./docs/user/providers-ollama.md) that runs a
+> built-in coding agent on local models, so prompts and code never leave your machine. The scripts build that branch with
+> [`SOURCE_REPO`](./tailscale-build/README.md#building-this-forks-source). Unofficial: not affiliated with, endorsed
 > by, or maintained by T3 Tools, Inc.
 
 <p align="center">

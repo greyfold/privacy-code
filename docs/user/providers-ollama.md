@@ -32,6 +32,24 @@ When a conversation nears the end of the window, the agent summarizes its older 
 and keeps going; long tool results are cut to fit. Details from early in a long thread
 can be lost in the summary, so restate what still matters.
 
+## Slow first replies
+
+The first reply in a thread can take minutes. Before the model writes anything,
+Ollama loads it into memory and reads the whole first prompt, which includes the
+app's instructions and tool descriptions. The app waits as long as that takes; stop
+the turn if you want to give up.
+
+To make it faster:
+
+- Keep the model loaded. Ollama unloads a model after 5 idle minutes; set
+  `OLLAMA_KEEP_ALIVE` on the Ollama server (for example `-1` to keep it loaded) to
+  avoid reloading it.
+- Lower **Context window**. A smaller window loads faster and needs less memory.
+- Pick a smaller model.
+
+If a turn fails, the error says why, such as when the app could not reach Ollama or
+Ollama reported a problem with the model.
+
 ## What the agent can do
 
 The agent reads files, lists folders, searches the project, edits and writes files, and
