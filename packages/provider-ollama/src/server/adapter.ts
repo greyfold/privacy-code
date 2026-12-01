@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
@@ -25,6 +26,7 @@ import {
   type ProviderAdapterDriver,
   type ProviderAdapterDriverCreateInput,
 } from "@t3tools/provider-core/server/adapterDriver";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -46,6 +48,20 @@ const OllamaProviderCapabilitiesV2 = {
     supportsModelSwitchInSession: true,
   },
 } satisfies OrchestrationV2ProviderCapabilities;
+
+const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
+
+/**
+ * The agent is Privacy Code's own, and its prompt errors are written for the user ("Could not
+ * reach Ollama at …"). Show them instead of the generic failure text.
+ */
+export function ollamaPromptFailure(cause: unknown) {
+  return makeProviderFailure({
+    cause,
+    ...(isAcpRequestError(cause) ? { message: cause.errorMessage, code: String(cause.code) } : {}),
+    class: "provider_error",
+  });
+}
 
 export type OllamaAdapterV2DriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
@@ -114,6 +130,7 @@ export const OllamaAdapterV2Driver: ProviderAdapterDriver<
           deferMcpTools: true,
           makeRuntime: (runtimeInput) =>
             makeOllamaRuntime(runtimeInput, selfInvocation, environment),
+          promptFailure: ollamaPromptFailure,
         },
         selfInvocation,
         nativeLogging: (threadId) =>

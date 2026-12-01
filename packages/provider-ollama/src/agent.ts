@@ -5,6 +5,7 @@
  *
  * @module provider-ollama/agent
  */
+import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -18,7 +19,7 @@ import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import type { HttpClient } from "effect/http";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpAgent from "effect-acp/agent";
 import * as AcpError from "effect-acp/errors";
@@ -603,9 +604,11 @@ const program = Effect.gen(function* () {
   return yield* Effect.never;
 });
 
+// node:http, not fetch: fetch gives up after 300 s without response headers, and Ollama sends
+// none until the first token, which a cold model on a long prompt can take longer than that.
 const AgentLayer = EffectAcpAgent.layerStdio().pipe(
   Layer.provideMerge(
-    Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, SecureRandom.layerWebCrypto),
+    Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerNodeHttp, SecureRandom.layerWebCrypto),
   ),
 );
 
