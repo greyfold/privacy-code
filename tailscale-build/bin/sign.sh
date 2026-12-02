@@ -11,6 +11,8 @@ IDENTITY="${2:?missing signing identity}"
 NOTARY_PROFILE="${3:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENTITLEMENTS="$ROOT/bin/entitlements.mac.plist"
+# build.sh passes its checkout, where @electron/osx-sign is installed; the upstream one is the default.
+SOURCE="${SIGN_SOURCE:-$ROOT/src}"
 
 log() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 # codesign can block forever on a keychain permission dialog; cap every step.
@@ -28,7 +30,7 @@ app="$(find "$work/stage" -maxdepth 1 -name '*.app' | head -n 1)"
 [ -n "$app" ] || { echo "sign: no .app inside $zip" >&2; exit 1; }
 
 log "Signing $(basename "$app") as $IDENTITY"
-limit 900 node "$ROOT/bin/sign-app.mjs" "$ROOT/src" "$app" "$IDENTITY" "$ENTITLEMENTS"
+limit 900 node "$ROOT/bin/sign-app.mjs" "$SOURCE" "$app" "$IDENTITY" "$ENTITLEMENTS"
 codesign --verify --deep --strict "$app"
 
 if [ -n "$NOTARY_PROFILE" ]; then

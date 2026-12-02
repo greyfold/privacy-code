@@ -170,7 +170,7 @@ DMG="$(find "$OUT" -maxdepth 1 -name '*.dmg' | head -n 1)"
 
 # --- Sign (optional, see config.env) ----------------------------------------
 if [ -n "$SIGN_IDENTITY" ]; then
-  "$ROOT/bin/sign.sh" "$OUT" "$SIGN_IDENTITY" "$NOTARY_PROFILE"
+  SIGN_SOURCE="$SRC" "$ROOT/bin/sign.sh" "$OUT" "$SIGN_IDENTITY" "$NOTARY_PROFILE"
 else
   log "SIGN_IDENTITY not set: leaving the build unsigned."
 fi
