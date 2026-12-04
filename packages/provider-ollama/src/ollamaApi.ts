@@ -15,6 +15,14 @@ export class OllamaApiError extends Schema.TaggedError<OllamaApiError>()("Ollama
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+/**
+ * Ollama accepted the request but stopped the reply, most often because its parser could not
+ * read a tool call the model wrote. Another try of the same step usually succeeds.
+ */
+export class OllamaReplyError extends Schema.TaggedError<OllamaReplyError>()("OllamaReplyError", {
+  detail: Schema.String,
+}) {}
+
 const decodeVersion = Schema.decodeUnknownEffect(Schema.Struct({ version: Schema.String }));
 const decodeTags = Schema.decodeUnknownEffect(
   Schema.Struct({ models: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString })) }),
@@ -167,7 +175,7 @@ const chatBody = (request: OllamaChatRequest, stream: boolean) => ({
 export const streamOllamaChat = (
   baseUrl: string,
   request: OllamaChatRequest,
-): Stream.Stream<OllamaChatChunk, OllamaApiError, HttpClient.HttpClient> =>
+): Stream.Stream<OllamaChatChunk, OllamaApiError | OllamaReplyError, HttpClient.HttpClient> =>
   Stream.unwrap(
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient;
@@ -191,7 +199,7 @@ export const streamOllamaChat = (
             Effect.mapError(failed("Ollama sent a reply this app cannot read.")),
             Effect.filterOrFail(
               (chunk) => chunk.error === undefined,
-              (chunk) => new OllamaApiError({ detail: chunk.error ?? "Ollama failed." }),
+              (chunk) => new OllamaReplyError({ detail: chunk.error ?? "Ollama failed." }),
             ),
           ),
         ),

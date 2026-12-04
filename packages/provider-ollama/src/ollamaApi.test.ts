@@ -46,11 +46,16 @@ describe("streamOllamaChat", () => {
         Effect.flip,
       );
       assert.strictEqual(rejected.detail, 'model "qwen3:8b" not found');
+      assert.strictEqual(rejected._tag, "OllamaApiError");
       const broken = yield* chat(
         200,
-        '{"message":{"content":"a"}}\n{"error":"out of memory"}',
+        '{"message":{"content":"a"}}\n{"error":"XML syntax error on line 5: element <function> closed by </parameter>"}',
       ).pipe(Effect.flip);
-      assert.strictEqual(broken.detail, "out of memory");
+      assert.strictEqual(
+        broken.detail,
+        "XML syntax error on line 5: element <function> closed by </parameter>",
+      );
+      assert.strictEqual(broken._tag, "OllamaReplyError");
     }),
   );
 });

@@ -69,3 +69,8 @@ generation model in settings.
 
 Small models follow instructions and use tools less reliably than large hosted ones.
 If a model loops or ignores its tools, try a larger or more recent one.
+
+Sometimes a model writes a tool call Ollama cannot read, and Ollama stops the reply
+with an error such as `XML syntax error … closed by </parameter>`. The agent asks the
+model to try again, up to twice in a row. If the turn still fails with that error,
+send your message again or pick another model.
