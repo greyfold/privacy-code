@@ -12196,5 +12196,8 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "f5a38b2ceb386eea": "Ollama-URL",
+  "53feec9b0384a9d9": "Der Ollama-Server, auf dem die Modelle laufen. Nichts wird an andere Stellen gesendet.",
+  "fcfd97f4751c7890": "Tokens, die das Modell im Blick behält. Größere Fenster brauchen mehr Speicher."
 }

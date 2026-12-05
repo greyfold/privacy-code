@@ -12203,5 +12203,8 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "f5a38b2ceb386eea": "Ollama-URL",
+  "53feec9b0384a9d9": "Ollama-servern som kör modellerna. Inget skickas någon annanstans.",
+  "fcfd97f4751c7890": "Token som modellen håller i minnet. Större fönster kräver mer minne."
 }

@@ -12205,5 +12205,8 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "f5a38b2ceb386eea": "Ollama URL",
+  "53feec9b0384a9d9": "The Ollama server that runs the models. Nothing is sent anywhere else.",
+  "fcfd97f4751c7890": "Tokens the model keeps in mind. Larger windows need more memory."
 }

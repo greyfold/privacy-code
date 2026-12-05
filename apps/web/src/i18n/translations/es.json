@@ -12191,5 +12191,8 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "f5a38b2ceb386eea": "URL de Ollama",
+  "53feec9b0384a9d9": "El servidor de Ollama que ejecuta los modelos. No se envía nada a ningún otro sitio.",
+  "fcfd97f4751c7890": "Tokens que el modelo tiene en cuenta. Las ventanas más grandes necesitan más memoria."
 }
