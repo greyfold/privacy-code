@@ -5,21 +5,31 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { streamOllamaChat } from "./ollamaApi.ts";
 
-const serving = (status: number, body: string) =>
+const serving = (status: number, body: string, sent: Array<unknown>) =>
   HttpClient.make((request) =>
-    Effect.sync(() => HttpClientResponse.fromWeb(request, new Response(body, { status }))),
+    Effect.sync(() => {
+      if (request.body._tag === "Uint8Array") {
+        sent.push(JSON.parse(new TextDecoder().decode(request.body.body)));
+      }
+      return HttpClientResponse.fromWeb(request, new Response(body, { status }));
+    }),
   );
 
-const chat = (status: number, body: string) =>
+const chat = (status: number, body: string, sent: Array<unknown> = []) =>
   streamOllamaChat("http://ollama.test", {
     model: "qwen3:8b",
     messages: [{ role: "user", content: "hi" }],
     contextWindow: 16_384,
-  }).pipe(Stream.runCollect, Effect.provideService(HttpClient.HttpClient, serving(status, body)));
+    replyLimit: 4_096,
+  }).pipe(
+    Stream.runCollect,
+    Effect.provideService(HttpClient.HttpClient, serving(status, body, sent)),
+  );
 
 describe("streamOllamaChat", () => {
   it.effect("reads NDJSON chunks, including tool calls and the final counts", () =>
     Effect.gen(function* () {
+      const sent: Array<unknown> = [];
       const chunks = yield* chat(
         200,
         [
@@ -28,7 +38,12 @@ describe("streamOllamaChat", () => {
           '{"message":{"content":"lo","tool_calls":[{"function":{"name":"read_file","arguments":{"path":"a.ts"}}}]}}',
           '{"done":true,"done_reason":"stop","prompt_eval_count":10,"eval_count":2}',
         ].join("\n"),
+        sent,
       );
+      assert.deepStrictEqual((sent[0] as { options: unknown }).options, {
+        num_ctx: 16_384,
+        num_predict: 4_096,
+      });
       assert.deepStrictEqual(
         chunks.map((chunk) => chunk.message?.content ?? null),
         ["Hel", "lo", null],

@@ -79,6 +79,8 @@ export interface OllamaChatRequest {
   readonly messages: ReadonlyArray<OllamaMessage>;
   readonly tools?: ReadonlyArray<OllamaTool>;
   readonly contextWindow: number;
+  /** Most tokens one reply may write, so a looping model stops instead of filling the context. */
+  readonly replyLimit?: number;
   readonly format?: "json";
   readonly think?: boolean;
 }
@@ -168,7 +170,10 @@ const chatBody = (request: OllamaChatRequest, stream: boolean) => ({
   ...(request.format === undefined ? {} : { format: request.format }),
   ...(request.think === undefined ? {} : { think: request.think }),
   stream,
-  options: { num_ctx: request.contextWindow },
+  options: {
+    num_ctx: request.contextWindow,
+    ...(request.replyLimit === undefined ? {} : { num_predict: request.replyLimit }),
+  },
 });
 
 /** Streams `/api/chat`; an error Ollama reports mid-stream fails the stream. */

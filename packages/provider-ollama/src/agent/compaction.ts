@@ -19,6 +19,8 @@ const SUMMARIZED_SHARE = 0.6;
 const CHARS_PER_TOKEN = 4;
 /** One tool result may fill at most this share of the context window. */
 const TOOL_OUTPUT_SHARE = 0.25;
+/** One reply may fill at most this share of the context window. */
+const REPLY_SHARE = 0.25;
 const MAX_TOOL_OUTPUT_IN_TRANSCRIPT = 2_000;
 const SUMMARY_PREFIX = "Summary of the earlier conversation:";
 
@@ -32,6 +34,21 @@ const messageChars = (message: OllamaMessage) =>
   (message.tool_calls === undefined ? 0 : JSON.stringify(message.tool_calls).length);
 
 export const estimateTokens = (text: string) => Math.ceil(text.length / CHARS_PER_TOKEN);
+
+export const replyTokenLimit = (contextWindow: number) => Math.floor(contextWindow * REPLY_SHARE);
+
+/**
+ * Tool calls never answered by a tool result, such as ones cut off at the output limit, are
+ * dropped: they can be huge, and a model reading them would believe they ran.
+ */
+export const dropUnansweredToolCalls = (
+  messages: ReadonlyArray<OllamaMessage>,
+): Array<OllamaMessage> =>
+  messages.map((message, index) => {
+    if (message.tool_calls === undefined || messages[index + 1]?.role === "tool") return message;
+    const { tool_calls: _unanswered, ...rest } = message;
+    return rest;
+  });
 
 /** Cuts a tool result so a single read cannot overflow a small context window. */
 export function clipToolOutput(output: string, contextWindow: number): string {

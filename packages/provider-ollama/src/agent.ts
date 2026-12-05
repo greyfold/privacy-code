@@ -29,7 +29,9 @@ import {
   clipToolOutput,
   COMPACTION_THRESHOLD,
   compactHistory,
+  dropUnansweredToolCalls,
   estimateTokens,
+  replyTokenLimit,
 } from "./agent/compaction.ts";
 import {
   connectMcpServer,
@@ -66,7 +68,7 @@ import { readOllamaAgentConfig } from "./agent/environment.ts";
 const MODEL_CONFIG_ID = "model";
 /** Model replies per prompt; a model that keeps calling tools past this is likely looping. */
 const MAX_STEPS = 50;
-/** Broken replies in a row the model may redo before the turn fails with Ollama's error. */
+/** Broken or cut-off replies in a row the model may redo before the turn ends. */
 const MAX_BROKEN_REPLIES = 2;
 const PERMISSION_OPTIONS: ReadonlyArray<AcpSchema.PermissionOption> = [
   { optionId: "allow-once", name: "Allow", kind: "allow_once" },
@@ -297,7 +299,7 @@ const program = Effect.gen(function* () {
       cwd,
       model,
       messages: Option.match(stored, {
-        onSome: (value) => value.messages.map((message) => ({ ...message })),
+        onSome: (value) => dropUnansweredToolCalls(value.messages),
         onNone: () => [],
       }),
       alwaysAllowed: new Set<string>(),
@@ -426,6 +428,7 @@ const program = Effect.gen(function* () {
     const system = yield* buildSystemPrompt(session.cwd);
     const capabilities = knownModels.find((model) => model.name === session.model);
     session.messages.push(promptMessage(prompt, session.model, capabilities?.vision === true));
+    const replyLimit = replyTokenLimit(config.contextWindow);
     let brokenReplies = 0;
     for (let step = 0; step < MAX_STEPS; step++) {
       yield* compactIfFull(session);
@@ -438,6 +441,7 @@ const program = Effect.gen(function* () {
         messages: [{ role: "system", content: system }, ...session.messages],
         tools: sessionTools(session),
         contextWindow: config.contextWindow,
+        replyLimit,
         ...(capabilities?.thinking === true ? { think: true } : {}),
       }).pipe(
         Stream.runForEach((chunk) =>
@@ -468,41 +472,33 @@ const program = Effect.gen(function* () {
         ),
         Effect.result,
       );
+      let retry: { readonly forModel: string; readonly forUser: string } | undefined;
       if (Result.isFailure(streamed)) {
         const error = streamed.failure;
         if (error._tag !== "OllamaReplyError" || brokenReplies >= MAX_BROKEN_REPLIES) {
           return yield* error;
         }
-        brokenReplies++;
-        // Keep what the user already saw, but not the tool calls: they never ran.
-        if (reply.content.length > 0 || reply.thinking.length > 0) {
-          session.messages.push({
-            role: "assistant",
-            content: reply.content,
-            ...(reply.thinking.length > 0 ? { thinking: reply.thinking } : {}),
-          });
-        }
-        session.messages.push({
-          role: "user",
-          content: `Your last reply stopped with an error: ${error.detail}\nIf you were calling a tool, call it again with well-formed arguments.`,
-        });
-        yield* update(session.id, {
-          sessionUpdate: "agent_thought_chunk",
-          messageId: yield* newId,
-          content: {
-            type: "text",
-            text: `Ollama stopped the reply with an error (${error.detail}). Asking the model to try again.`,
-          },
-        });
-        continue;
+        retry = {
+          forModel: `Your last reply stopped with an error: ${error.detail}\nIf you were calling a tool, call it again with well-formed arguments.`,
+          forUser: `Ollama stopped the reply with an error (${error.detail}). Asking the model to try again.`,
+        };
+      } else if (doneReason === "length" && brokenReplies < MAX_BROKEN_REPLIES) {
+        retry = {
+          forModel: `Your last reply reached the output limit of ${replyLimit} tokens and was cut off, so its tool calls did not run. Continue in smaller steps: keep each file you write short, and split a large one into several files.`,
+          forUser:
+            "The reply reached the output limit and was cut off. Asking the model to continue in smaller steps.",
+        };
       }
-      brokenReplies = 0;
-      session.messages.push({
-        role: "assistant",
-        content: reply.content,
-        ...(reply.thinking.length > 0 ? { thinking: reply.thinking } : {}),
-        ...(reply.toolCalls.length > 0 ? { tool_calls: reply.toolCalls } : {}),
-      });
+      const incomplete = retry !== undefined || doneReason === "length";
+      // Keep what the user already saw, but not the tool calls of an incomplete reply: they never ran.
+      if (!incomplete || reply.content.length > 0 || reply.thinking.length > 0) {
+        session.messages.push({
+          role: "assistant",
+          content: reply.content,
+          ...(reply.thinking.length > 0 ? { thinking: reply.thinking } : {}),
+          ...(!incomplete && reply.toolCalls.length > 0 ? { tool_calls: reply.toolCalls } : {}),
+        });
+      }
       if (usedTokens > 0) {
         session.usedTokens = usedTokens;
         yield* update(session.id, {
@@ -511,6 +507,17 @@ const program = Effect.gen(function* () {
           size: config.contextWindow,
         });
       }
+      if (retry !== undefined) {
+        brokenReplies++;
+        session.messages.push({ role: "user", content: retry.forModel });
+        yield* update(session.id, {
+          sessionUpdate: "agent_thought_chunk",
+          messageId: yield* newId,
+          content: { type: "text", text: retry.forUser },
+        });
+        continue;
+      }
+      brokenReplies = 0;
       if (doneReason === "length") return "max_tokens";
       if (reply.toolCalls.length === 0) return "end_turn";
       for (const call of reply.toolCalls) {
