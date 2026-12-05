@@ -1,7 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import type { OllamaMessage } from "../ollamaApi.ts";
-import { clipToolOutput, splitForCompaction, transcript } from "./compaction.ts";
+import {
+  clipToolOutput,
+  dropUnansweredToolCalls,
+  splitForCompaction,
+  transcript,
+} from "./compaction.ts";
 
 const user = (content: string): OllamaMessage => ({ role: "user", content });
 const assistantCall = (content: string): OllamaMessage => ({
@@ -52,5 +57,18 @@ describe("clipToolOutput", () => {
     const clipped = clipToolOutput("x".repeat(10_000), 4_096);
     assert.isTrue(clipped.startsWith("x".repeat(4_096)));
     assert.include(clipped, "5904 more characters cut");
+  });
+});
+
+describe("dropUnansweredToolCalls", () => {
+  it("removes tool calls that never got a result, such as one cut off at the output limit", () => {
+    const answered = [user("read it"), assistantCall("a"), tool("ok")];
+    assert.deepStrictEqual(dropUnansweredToolCalls(answered), answered);
+    const cutOff = assistantCall("writing");
+    assert.deepStrictEqual(dropUnansweredToolCalls([...answered, cutOff, user("start now")]), [
+      ...answered,
+      { role: "assistant", content: "writing" },
+      user("start now"),
+    ]);
   });
 });

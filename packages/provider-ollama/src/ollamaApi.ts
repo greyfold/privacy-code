@@ -15,6 +15,14 @@ export class OllamaApiError extends Schema.TaggedError<OllamaApiError>()("Ollama
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+/**
+ * Ollama accepted the request but stopped the reply, most often because its parser could not
+ * read a tool call the model wrote. Another try of the same step usually succeeds.
+ */
+export class OllamaReplyError extends Schema.TaggedError<OllamaReplyError>()("OllamaReplyError", {
+  detail: Schema.String,
+}) {}
+
 const decodeVersion = Schema.decodeUnknownEffect(Schema.Struct({ version: Schema.String }));
 const decodeTags = Schema.decodeUnknownEffect(
   Schema.Struct({ models: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString })) }),
@@ -71,6 +79,8 @@ export interface OllamaChatRequest {
   readonly messages: ReadonlyArray<OllamaMessage>;
   readonly tools?: ReadonlyArray<OllamaTool>;
   readonly contextWindow: number;
+  /** Most tokens one reply may write, so a looping model stops instead of filling the context. */
+  readonly replyLimit?: number;
   readonly format?: "json";
   readonly think?: boolean;
 }
@@ -160,14 +170,17 @@ const chatBody = (request: OllamaChatRequest, stream: boolean) => ({
   ...(request.format === undefined ? {} : { format: request.format }),
   ...(request.think === undefined ? {} : { think: request.think }),
   stream,
-  options: { num_ctx: request.contextWindow },
+  options: {
+    num_ctx: request.contextWindow,
+    ...(request.replyLimit === undefined ? {} : { num_predict: request.replyLimit }),
+  },
 });
 
 /** Streams `/api/chat`; an error Ollama reports mid-stream fails the stream. */
 export const streamOllamaChat = (
   baseUrl: string,
   request: OllamaChatRequest,
-): Stream.Stream<OllamaChatChunk, OllamaApiError, HttpClient.HttpClient> =>
+): Stream.Stream<OllamaChatChunk, OllamaApiError | OllamaReplyError, HttpClient.HttpClient> =>
   Stream.unwrap(
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient;
@@ -191,7 +204,7 @@ export const streamOllamaChat = (
             Effect.mapError(failed("Ollama sent a reply this app cannot read.")),
             Effect.filterOrFail(
               (chunk) => chunk.error === undefined,
-              (chunk) => new OllamaApiError({ detail: chunk.error ?? "Ollama failed." }),
+              (chunk) => new OllamaReplyError({ detail: chunk.error ?? "Ollama failed." }),
             ),
           ),
         ),
