@@ -38,8 +38,9 @@ Tailscale, SSH and local-network access are untouched.
 
 ### The iOS app
 
-`bin/build-ios.sh [simulator|device]` builds the iOS app (upstream's React Native/Expo
-client, `apps/mobile`) from an `ios/` working copy of the same release, with every
+`bin/build-ios.sh [simulator|device] <ref>` builds the iOS app (upstream's React Native/Expo
+client, `apps/mobile`). It checks the ref out into `src-ios/` (from `SOURCE_REPO`, as for the
+desktop build), renames it with `bin/rebrand.sh` and hardens it with `bin/harden-ios.sh`, with every
 connection to upstream's own infrastructure removed. It still talks to **your**
 server over LAN, Tailscale, an SSH tunnel or a direct URL. The app is named
 "Privacy Code" with its own identity (bundle `local.t3code.private`, scheme
@@ -69,8 +70,10 @@ network, each behind its own prompt; and `NSAllowsArbitraryLoads`, because
 self-hosted servers on a LAN are often plain `http://`.
 
 Not possible without T3 Connect: push notifications while the app is closed.
-On a device build signed with a personal team, the App Group cannot be
-registered, so there are no home-screen widgets and no share extension.
+There is no share extension on iOS: its team provisioning profile carries no App
+Group. `bin/build-ios.sh device` signs with the team profiles already installed on
+this Mac (`bin/sign-ios.sh`), so it needs no Apple account in Xcode; it fails if a
+target asks for an entitlement its profile does not grant.
 
 ### The telemetry patches, exactly
 
@@ -162,7 +165,7 @@ pnpm are downloaded into `toolchain/` at the versions the release pins.
 cd privacy-code
 cp config.example.env config.env   # optional: signing, auto-install
 bin/build.sh v0.1.11               # -> release/v0.1.11/*.dmg
-bin/build-ios.sh                   # iOS simulator build (device: bin/build-ios.sh device)
+bin/build-ios.sh simulator v0.1.11 # iOS simulator build (iPhone: bin/build-ios.sh device v0.1.11)
 bin/install.sh release/v0.1.11/*.dmg
 ```
 

@@ -5,3 +5,6 @@
 /release/
 /logs/
 /state/
+/src-ios/
+/ios/build/
+/ios/build-device/
