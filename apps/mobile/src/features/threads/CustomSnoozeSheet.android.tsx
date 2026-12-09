@@ -43,6 +43,8 @@ import {
 } from "./customSnoozeDate";
 
 type Props = {
+  /** The same picker also schedules a message send. */
+  readonly purpose?: "snooze" | "send";
   readonly onClose: () => void;
   readonly onSnooze: (snoozedUntil: string) => void;
 };
@@ -65,6 +67,7 @@ function systemUses24HourClock() {
 
 export function CustomSnoozeSheet(props: Props) {
   const gt = useGT();
+  const sending = props.purpose === "send";
   const m = useMessages();
   const locale = useFormattingLocale();
   const { themeAppearance, themeVariables: colors } = useAppearancePreferences();
@@ -153,7 +156,9 @@ export function CustomSnoozeSheet(props: Props) {
                 verticalArrangement={{ spacedBy: 16 }}
                 modifiers={[fillMaxWidth(), padding(24, 24, 24, 16)]}
               >
-                <Text style={titleTypography}>{gt("Custom snooze")}</Text>
+                <Text style={titleTypography}>
+                  {sending ? gt("Schedule send") : gt("Custom snooze")}
+                </Text>
                 <RNHostView matchContents={{ vertical: true }} modifiers={[fillMaxWidth()]}>
                   <SegmentedControl
                     variant="card"
@@ -264,7 +269,9 @@ export function CustomSnoozeSheet(props: Props) {
                     colors={{ contentColor: colors["--color-foreground"] }}
                   >
                     <Text style={bodyTypography}>
-                      {gt("Snooze", { $context: "verb, confirm button" })}
+                      {sending
+                        ? gt("Schedule", { $context: "verb, schedules the message" })
+                        : gt("Snooze", { $context: "verb, confirm button" })}
                     </Text>
                   </TextButton>
                 </Row>

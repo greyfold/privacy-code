@@ -36,12 +36,19 @@ import {
 } from "./ui/dialog";
 
 type SnoozeChoice = { readonly snoozedUntil: string };
-type Request = { readonly resolve: (choice: SnoozeChoice | null) => void };
+/** The same date-or-duration picker also schedules a message send. */
+type CustomTimePurpose = "snooze" | "send";
+type Request = {
+  readonly purpose: CustomTimePurpose;
+  readonly resolve: (choice: SnoozeChoice | null) => void;
+};
 const useRequest = create<{ request: Request | null }>(() => ({ request: null }));
 
-export function requestCustomSnooze(): Promise<SnoozeChoice | null> {
+export function requestCustomSnooze(
+  purpose: CustomTimePurpose = "snooze",
+): Promise<SnoozeChoice | null> {
   useRequest.getState().request?.resolve(null);
-  return new Promise((resolve) => useRequest.setState({ request: { resolve } }));
+  return new Promise((resolve) => useRequest.setState({ request: { purpose, resolve } }));
 }
 
 function finish(choice: SnoozeChoice | null) {
@@ -60,11 +67,12 @@ export function CustomSnoozeDialogHost() {
   const request = useRequest((state) => state.request);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resolves any pending snooze request promise with null when the dialog host unmounts
   useEffect(() => () => finish(null), []);
-  return request ? <CustomSnoozeDialog /> : null;
+  return request ? <CustomSnoozeDialog purpose={request.purpose} /> : null;
 }
 
-function CustomSnoozeDialog() {
+function CustomSnoozeDialog({ purpose }: { purpose: CustomTimePurpose }) {
   const gt = useGT();
+  const sending = purpose === "send";
   const id = useId();
   const navigate = useNavigate();
   const [initial] = useState(() => new Date(Date.now() + 3_600_000));
@@ -105,11 +113,13 @@ function CustomSnoozeDialog() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              <T>Custom snooze</T>
-            </DialogTitle>
+            <DialogTitle>{sending ? gt("Schedule send") : <T>Custom snooze</T>}</DialogTitle>
             <DialogDescription>
-              <T>Choose when snoozed threads return to your inbox.</T>
+              {sending ? (
+                gt("Choose when this message is sent to the thread.")
+              ) : (
+                <T>Choose when snoozed threads return to your inbox.</T>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -155,7 +165,10 @@ function CustomSnoozeDialog() {
                           })}
                           <CalendarIcon className="size-4 text-muted-foreground" />
                         </PopoverTrigger>
-                        <PopoverPopup align="start" aria-label={gt("Choose snooze date")}>
+                        <PopoverPopup
+                          align="start"
+                          aria-label={sending ? gt("Choose send date") : gt("Choose snooze date")}
+                        >
                           <Calendar
                             mode="single"
                             required
@@ -201,7 +214,7 @@ function CustomSnoozeDialog() {
                       }}
                     >
                       <Label htmlFor={`${id}-amount`}>
-                        <T>Snooze for</T>
+                        {sending ? gt("Send in") : <T>Snooze for</T>}
                       </Label>
                       <NumberFieldGroup>
                         <NumberFieldDecrement aria-label={gt("Decrease duration")} />
@@ -247,26 +260,32 @@ function CustomSnoozeDialog() {
             )}
           </DialogPanel>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost-muted"
-              className="sm:mr-auto"
-              onClick={() => {
-                finish(null);
-                void navigate({
-                  to: "/settings/threads",
-                  hash: "snooze-options",
-                });
-              }}
-            >
-              <Settings2Icon />
-              <T>Edit snooze options</T>
-            </Button>
+            {sending ? null : (
+              <Button
+                type="button"
+                variant="ghost-muted"
+                className="sm:mr-auto"
+                onClick={() => {
+                  finish(null);
+                  void navigate({
+                    to: "/settings/threads",
+                    hash: "snooze-options",
+                  });
+                }}
+              >
+                <Settings2Icon />
+                <T>Edit snooze options</T>
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={() => finish(null)}>
               <T>Cancel</T>
             </Button>
             <Button type="submit">
-              <T context="verb">Snooze</T>
+              {sending ? (
+                gt("Schedule", { $context: "verb, schedules the message" })
+              ) : (
+                <T context="verb">Snooze</T>
+              )}
             </Button>
           </DialogFooter>
         </form>

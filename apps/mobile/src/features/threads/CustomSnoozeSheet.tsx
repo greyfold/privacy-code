@@ -47,10 +47,13 @@ const units = [
 ] as const;
 
 export function CustomSnoozeSheet(props: {
+  /** The same picker also schedules a message send. */
+  readonly purpose?: "snooze" | "send";
   readonly onClose: () => void;
   readonly onSnooze: (snoozedUntil: string) => void;
 }) {
   const gt = useGT();
+  const sending = props.purpose === "send";
   const m = useMessages();
   const { width, height } = useWindowDimensions();
   const [mode, setMode] = useState<CustomSnoozeInput["mode"]>("date");
@@ -103,6 +106,7 @@ export function CustomSnoozeSheet(props: {
         </Popover.Trigger>
         <Popover.Content>
           <SnoozePopoverNavigation
+            sending={sending}
             width={popoverWidth}
             height={popoverHeight}
             onClose={props.onClose}
@@ -118,7 +122,7 @@ export function CustomSnoozeSheet(props: {
                 modifiers={[padding({ all: 16 }), foregroundStyle(colors["--color-foreground"])]}
               >
                 <Picker
-                  label={gt("Snooze mode")}
+                  label={sending ? gt("Schedule type") : gt("Snooze mode")}
                   selection={mode}
                   onSelectionChange={(value: CustomSnoozeInput["mode"]) => {
                     setMode(value);
@@ -134,7 +138,7 @@ export function CustomSnoozeSheet(props: {
                 </Picker>
                 {mode === "date" ? (
                   <DatePicker
-                    title={gt("Snooze until")}
+                    title={sending ? gt("Send at") : gt("Snooze until")}
                     selection={date}
                     displayedComponents={["date", "hourAndMinute"]}
                     onDateChange={updateDate}
@@ -217,6 +221,7 @@ export function CustomSnoozeSheet(props: {
 }
 
 function SnoozePopoverNavigation(props: {
+  readonly sending: boolean;
   readonly width: number;
   readonly height: number;
   readonly onClose: () => void;
@@ -230,11 +235,15 @@ function SnoozePopoverNavigation(props: {
         <View style={{ width: props.width, height: props.height }}>
           <StandaloneStack>
             <SheetHeader
-              title={gt("Custom snooze")}
+              title={props.sending ? gt("Schedule send") : gt("Custom snooze")}
               onCancel={props.onClose}
-              accessibilityLabel={gt("Cancel custom snooze")}
+              accessibilityLabel={
+                props.sending ? gt("Cancel scheduling") : gt("Cancel custom snooze")
+              }
               confirm={{
-                label: gt("Snooze", { $context: "verb, confirm button" }),
+                label: props.sending
+                  ? gt("Schedule", { $context: "verb, schedules the message" })
+                  : gt("Snooze", { $context: "verb, confirm button" }),
                 onPress: props.onSubmit,
               }}
             />

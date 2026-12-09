@@ -16,6 +16,7 @@ import {
   ListPlusIcon,
 } from "lucide-react";
 import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
+import { readLocalApi } from "~/localApi";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
@@ -67,6 +68,8 @@ interface ComposerPrimaryActionsProps {
   hideCompactToggle?: boolean;
   keepFullHistory?: boolean;
   onToggleKeepFullHistory?: () => void;
+  /** Offered from the send button's context menu when the draft can be sent later. */
+  onScheduleSend?: (() => void) | null;
 }
 
 const formatPendingPrimaryActionLabel = (
@@ -259,6 +262,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   hideCompactToggle = false,
   keepFullHistory = false,
   onToggleKeepFullHistory,
+  onScheduleSend = null,
 }: ComposerPrimaryActionsProps) {
   const gt = useGT();
   const m = useMessages();
@@ -429,6 +433,22 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       : isRunning && !isEditingQueuedMessage && canSteer
         ? dispatchTooltip
         : submitLabel);
+  const scheduleSend = showResume || isEditingQueuedMessage ? null : onScheduleSend;
+  const openScheduleMenu: MouseEventHandler<HTMLButtonElement> | undefined = scheduleSend
+    ? (event) => {
+        const api = readLocalApi();
+        if (!api) return;
+        event.preventDefault();
+        void api.contextMenu
+          .show([{ id: "schedule-send", label: gt("Schedule send…"), icon: "clock" }], {
+            x: event.clientX,
+            y: event.clientY,
+          })
+          .then((action) => {
+            if (action === "schedule-send") scheduleSend();
+          });
+      }
+    : undefined;
 
   const sendButton = (
     <button
@@ -448,6 +468,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         if (showResume) onResume?.();
         else onSubmitMessage?.(event);
       }}
+      onContextMenu={openScheduleMenu}
       disabled={
         isSendBusy ||
         isSendDisabled ||
@@ -488,7 +509,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const submit = (
     <Tooltip key="submit">
       <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
-      <TooltipPopup>{submitTooltip}</TooltipPopup>
+      <TooltipPopup>
+        <div>{submitTooltip}</div>
+        {scheduleSend && submitStatus === null ? (
+          <div className="text-muted-foreground">{gt("Right-click to schedule")}</div>
+        ) : null}
+      </TooltipPopup>
     </Tooltip>
   );
   if (compactTokens === null || hideCompactToggle) {
