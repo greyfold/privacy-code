@@ -219,6 +219,7 @@ import {
   ComposerRestingImagePreviews,
 } from "./ComposerAttachmentStrip";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
+import { useScheduleSend } from "./useScheduleSend";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
@@ -1127,6 +1128,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerReviewComments.length +
       composerThreadContexts.length +
       composerEnvironmentContexts.length,
+  });
+  const onScheduleSend = useScheduleSend({
+    environmentId,
+    thread:
+      routeKind === "server" && activeThread !== undefined && pendingUserInputs.length === 0
+        ? activeThread
+        : null,
+    composerDraftTarget,
+    hasText: composerSendState.trimmedPrompt.length > 0,
+    promptRef,
+    composerRef,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
   const compactSlashCommandAvailable =
@@ -3877,6 +3889,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     hideCompactToggle={dictationTakesFooter}
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
+                    onScheduleSend={onScheduleSend}
                   >
                     {speechInput.available ? (
                       <>

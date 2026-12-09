@@ -225,6 +225,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   hideCompactToggle: boolean;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
+  onScheduleSend: (() => void) | null;
 }) {
   return (
     <>
@@ -255,6 +256,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         hideCompactToggle={props.hideCompactToggle}
         keepFullHistory={props.keepFullHistory}
         onToggleKeepFullHistory={props.onToggleKeepFullHistory}
+        onScheduleSend={props.onScheduleSend}
       >
         {props.children}
       </ComposerPrimaryActions>

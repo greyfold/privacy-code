@@ -95,6 +95,8 @@ import {
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { Menu } from "../../components/ui/Menu";
+import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { useScheduleSend } from "./useScheduleSend";
 import {
   composerRunsDraftLocally,
   type ActiveTurnComposerAction,
@@ -211,12 +213,15 @@ const FOLLOW_UP_ACTION_SUBTITLE = {
   restart: msg("Start the turn over with this message"),
 } as const;
 
+const SCHEDULE_SEND_ACTION = "schedule-send";
+
 function SendActionButton(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityLabel: string;
   readonly presentation: ComposerSendPresentation;
   readonly disabled: boolean;
   readonly onSend: (followUp?: ActiveTurnComposerAction) => void;
+  readonly onScheduleSend: (() => void) | null;
 }) {
   const { presentation } = props;
   const gt = useGT();
@@ -231,25 +236,34 @@ function SendActionButton(props: {
       onPress={() => props.onSend()}
     />
   );
-  if (!presentation.offersFollowUpChoice || presentation.action === null || props.disabled) {
+  const followUps =
+    presentation.offersFollowUpChoice && presentation.action !== null
+      ? [presentation.action, presentation.alternate].filter(
+          (action): action is ActiveTurnComposerAction => action !== null,
+        )
+      : [];
+  if (props.disabled || (followUps.length === 0 && props.onScheduleSend === null)) {
     return button;
   }
-  const actions = [presentation.action, presentation.alternate].filter(
-    (action): action is ActiveTurnComposerAction => action !== null,
-  );
   return (
     <Menu
       accessibilityLabel={gt("Choose how to send this message")}
       shouldOpenOnLongPress
-      actions={actions.map((action) => ({
-        id: action,
-        title: m(FOLLOW_UP_ACTION_LABEL[action]),
-        subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-        state: action === presentation.action ? ("on" as const) : ("off" as const),
-      }))}
-      onPressAction={({ nativeEvent }) =>
-        props.onSend(nativeEvent.event as ActiveTurnComposerAction)
-      }
+      actions={[
+        ...followUps.map((action) => ({
+          id: action,
+          title: m(FOLLOW_UP_ACTION_LABEL[action]),
+          subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+          state: action === presentation.action ? ("on" as const) : ("off" as const),
+        })),
+        ...(props.onScheduleSend === null
+          ? []
+          : [{ id: SCHEDULE_SEND_ACTION, title: gt("Schedule send…"), image: "clock" }]),
+      ]}
+      onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === SCHEDULE_SEND_ACTION) props.onScheduleSend?.();
+        else props.onSend(nativeEvent.event as ActiveTurnComposerAction);
+      }}
     >
       {button}
     </Menu>
@@ -494,6 +508,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.sendBlockedReason ??
     (pendingPastedTextAttachmentCount > 0 ? gt("Attaching pasted text") : null) ??
     attachmentBlockReason;
+  const scheduleSend = useScheduleSend({
+    environmentId: props.environmentId,
+    thread: props.isDraft ? null : props.selectedThread,
+    serverConfig: props.serverConfig,
+    connected: props.connectionState === "connected" && props.canOperateThread,
+    text: draftMessage,
+    textOnly: draftAttachments.length === 0 && draftContext === undefined && queuedEdit === null,
+    onScheduled: (text) => {
+      // Keep anything typed while the picker was open.
+      if (getComposerDraftSnapshot(composerDraftKey).text === text) onChangeDraftMessage("");
+    },
+  });
+  const onScheduleSend = scheduleSend.onScheduleSend;
   const canSend =
     (props.canOperateThread || props.connectionState !== "connected") &&
     hasContent &&
@@ -1061,6 +1088,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     presentation={sendPresentation}
                     disabled={!canSend}
                     onSend={handleSend}
+                    onScheduleSend={onScheduleSend}
                   />
                 )}
               </View>
@@ -1129,6 +1157,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       presentation={sendPresentation}
                       disabled={!canSend}
                       onSend={handleSend}
+                      onScheduleSend={onScheduleSend}
                     />
                   ) : null}
                 </View>
@@ -1146,6 +1175,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
       <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
       <FilePreviewModal source={previewFile} onRequestClose={closePreview} />
+      {scheduleSend.pickerOpen ? (
+        <CustomSnoozeSheet
+          purpose="send"
+          onClose={scheduleSend.closePicker}
+          onSnooze={scheduleSend.schedule}
+        />
+      ) : null}
     </Animated.View>
   );
 };

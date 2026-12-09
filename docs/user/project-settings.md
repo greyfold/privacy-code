@@ -96,6 +96,13 @@ without the agent's context growing. To move a one-thread task, pick another
 thread in its project under **Destination**. Moving such a task to another
 project starts a new thread there on its next run.
 
+To send a message later in the thread you are in, right-click the send button
+(long-press it on mobile) and choose **Schedule send…**. This creates a one-time
+task that posts the text into the thread at the chosen time, queued behind any
+running turn. Only text can be scheduled, not attachments or context. The task
+appears under **Automations** in the thread details and in **Settings →
+Scheduled tasks**, where you can change or delete it.
+
 Deleting a thread also deletes tasks that post into that thread. Tasks that start
 a new thread on each run survive deletion of their previous threads.
 
